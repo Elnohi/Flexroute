@@ -404,7 +404,7 @@ hr.dv{border:none;border-top:1px solid var(--brd);margin:11px 0}
   // 'standalone' = launched from the home screen (iOS "Add to Home Screen", or an installed PWA/Android app).
   var FR_DISPLAY = (window.navigator.standalone === true ||
     (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches)) ? 'standalone' : 'browser';
-  var FR_BUILD = 'v2026.11.10-v93';
+  var FR_BUILD = 'v2026.11.29-v95';
   var FR_PLATFORM = /iphone|ipad|ipod/i.test(navigator.userAgent) ? 'ios'
     : (/android/i.test(navigator.userAgent) ? 'android' : 'other');
 
@@ -6212,7 +6212,7 @@ async function handleFiles(files) {
   S.errMsg = ''; S._ocrWarn = null; render();
   let added = 0, failed = 0, lastErr = '', unreadable = 0, possibleMissing = 0;
   let unreadableDetails = [];
-  let _sumDepot = false, _sumEnd = false, _sumUnres = 0, _sumSn = [], _sumTotal = null, _sumNew = false, _sumCounts = 0, _sumMode = 'row', _sumWhy = '',
+  let _sumFirst = 1, _sumDepot = false, _sumEnd = false, _sumUnres = 0, _sumSn = [], _sumTotal = null, _sumNew = false, _sumCounts = 0, _sumMode = 'row', _sumWhy = '',
       _sumIcon = 0, _sumDeliver = 0, _sumBoth = 0, _sumConfOpen = 0, _sumConfFixed = 0, _sumOverlap = null;
   S._scanSummary = null; S._lastHighCounts = []; S._flexTotal = null;
   if (!S.stops.length) S._scanTrace = [];
@@ -6241,7 +6241,7 @@ async function handleFiles(files) {
       possibleMissing += items._possibleMissing || 0;
       S._scanTrace = (S._scanTrace || []).concat([{ file: (imgs[i] && imgs[i].name) ? String(imgs[i].name).slice(0, 30) : '', realigned: items._realigned || 0, rows: items._trace || [] }]);
       if (items._meta) {
-        _sumDepot = _sumDepot || !!items._meta.depotFirst;
+        _sumDepot = _sumDepot || !!items._meta.depotFirst; _sumFirst = items._meta.firstNo || _sumFirst;
         _sumEnd = _sumEnd || !!items._meta.endMarker;
         _sumUnres += items._meta.unresolved || 0;
         if (items._meta.totalPackages != null && _sumTotal == null) _sumTotal = items._meta.totalPackages;
@@ -6383,7 +6383,7 @@ async function handleFiles(files) {
       trackEvent('ocr_stops_unreadable', { unreadable: unreadable, possible_missing: possibleMissing, added: added, hadStopNum: unreadableDetails.filter(function(d){return d.num;}).length });
       S._scanSummary = null;
     } else {
-      S._scanSummary = _buildScanSummary({ depot: _sumDepot, end: _sumEnd, unres: _sumUnres, sn: _sumSn, total: _sumTotal, newLayout: _sumNew, counts: _sumCounts,
+      S._scanSummary = _buildScanSummary({ first: _sumFirst, depot: _sumDepot, end: _sumEnd, unres: _sumUnres, sn: _sumSn, total: _sumTotal, newLayout: _sumNew, counts: _sumCounts,
         icon: _sumIcon, deliver: _sumDeliver, both: _sumBoth, confOpen: _sumConfOpen, confFixed: _sumConfFixed, pkgMode: _sumMode, pkgWhy: _sumWhy, high: S._lastHighCounts || [], overlap: _sumOverlap });
       if (!S._scanSummary || !S._scanSummary.complete) toast(`${added} stop${added > 1 ? 's' : ''} added`);
     }
@@ -6411,12 +6411,13 @@ function _buildScanSummary(ctx) {
   var flexN = sn.length, min = sn[0], max = sn[sn.length - 1];
   var gapAt = null;
   for (var gi = 1; gi < sn.length; gi++) { if (sn[gi] !== sn[gi - 1] + 1) { gapAt = [sn[gi - 1], sn[gi]]; break; } }
-  // Flex counts the warehouse as stop 1, so the first DELIVERY is always #2. The numbers themselves
-  // therefore prove whether the top of the list was captured, with or without the warehouse row being
+  // The first DELIVERY is Stop #1 in Amazon's current layout (#2 in the older one, where the warehouse was circle #1;
+  // ctx.first says which). The numbers themselves therefore prove whether the top of the list was captured, with or without the warehouse row being
   // in the screenshot: starting at #2 means nothing above it is missing. Drivers very often screenshot
   // from the first delivery downwards, and warning them about a missing warehouse row then was noise.
-  var topOk = flexN > 0 && min === 2;
-  var badStart = flexN > 0 && min > 2;
+  var _f1 = ctx.first || 1;
+  var topOk = flexN > 0 && min === _f1;
+  var badStart = flexN > 0 && min > _f1;
   // New Flex layout shows the route's total package count on the warehouse row. When we have it, it is the
   // strongest check there is: the packages we counted must add up to it.
   var totalKnown = ctx.total != null, totalMatch = totalKnown && pkgs === ctx.total;
@@ -6450,11 +6451,11 @@ function _buildScanSummary(ctx) {
       ? '\u2713 All ' + flexN + ' stops read \u2014 package count unconfirmed'
       : stops + ' stop' + (stops !== 1 ? 's' : '') + (flexN > stops ? ' (' + flexN + ' Flex stops)' : '') + ', ' + pkgs + ' package' + (pkgs !== 1 ? 's' : '') + ' scanned';
     // Only worth raising when the numbers do not already prove the top of the list was captured.
-    if (!ctx.depot && !topOk && !badStart) lines.push("We couldn't see the warehouse row (Picked up at\u2026) or a Flex #2, so we can't tell whether this screenshot starts at the top of your list. Scroll to the very top and scan again if stops are missing.");
+    if (!ctx.depot && !topOk && !badStart) lines.push("We couldn't see the warehouse row (Picked up at\u2026) or Stop #" + _f1 + ", so we can't tell whether this screenshot starts at the top of your list. Scroll to the very top and scan again if stops are missing.");
     if (!ctx.end) lines.push("We couldn't see Flex's end-of-list message at the bottom, so we can't confirm the whole list was captured.");
     if (gapAt) lines.push('Missing Flex numbers: ' + missingNums.slice(0, 12).map(function(n) { return '#' + n; }).join(', ') + (missingNums.length > 12 ? ' \u2026' : '') + ' (not read from the screenshot).');
     if (merged.length && flexN > stops) lines.push((flexN - stops) + ' Flex stop' + (flexN - stops > 1 ? 's' : '') + ' share a building with another, so ' + stops + ' stops are listed.');
-    if (badStart && !gapAt) lines.push('Amazon counts the warehouse as stop 1, so your first delivery should be Flex #2 \u2014 but this list starts at #' + min + '. ' + (min > 3 ? 'Stops #2\u2013#' + (min - 1) + ' were' : 'Stop #2 was') + ' not read. Scroll up and add a screenshot of the top of the list.');
+    if (badStart && !gapAt) lines.push('Your first delivery should be Stop #' + _f1 + ' \u2014 but this list starts at Stop #' + min + '. ' + (min > _f1 + 1 ? 'Stops #' + _f1 + '\u2013#' + (min - 1) + ' were' : 'Stop #' + _f1 + ' was') + ' not read. Scroll up and add a screenshot of the top of the list.');
     if (ctx.unres > 0) lines.push("Some Flex stop numbers couldn't be read.");
     if (totalKnown && !totalMatch) lines.push("Amazon's list shows " + ctx.total + " packages, but FlexRoute counted " + pkgs + ". Check the stops with several packages" + (pkgs < ctx.total ? ", or add a screenshot of any part that is missing." : "."));
     if (hasHigh) ctx.high.slice(0, 3).forEach(function(h) { lines.push('\u201c' + h.address + '\u201d was read as ' + h.was + ' packages, which is unusual, so it was set to 1. Check it in your Flex app.'); });
@@ -8525,7 +8526,7 @@ function parseFlexOCR(rawText, geo) {
   //   - if nothing readable survives but the depot block sits at the top of
   //     the list, the first delivery is #2 (every itinerary seen so far);
   //   - otherwise the number stays unknown (null) — never a made-up one.
-  function _resolveSerials(reads, depotFirst) {
+  function _resolveSerials(reads, depotFirst, depotNo) {
     // The depot pickup is circle #1 and sits right above the first delivery, so
     // when it heads the list it counts as one extra, trustworthy read. Without
     // it, ONE stray digit anywhere (the only "read" on the whole scan) was
@@ -8533,10 +8534,10 @@ function parseFlexOCR(rawText, geo) {
     // same amount — real incident: first stop shown as #1 instead of #2.
     // A lone digit that disagrees with the depot is now outvoted; two or
     // more consistent reads still win over it (a block really can be missing).
-    if (depotFirst) return _resolveCore([1].concat(reads), true).slice(1);
-    return _resolveCore(reads, false);
+    if (depotFirst) return _resolveCore([depotNo].concat(reads), true, depotNo).slice(1);
+    return _resolveCore(reads, false, 0);
   }
-  function _resolveCore(reads, withDepot) {
+  function _resolveCore(reads, withDepot, depotNo) {
     var n = reads.length, out = [], i, q;
     for (i = 0; i < n; i++) out.push(null);
     var runs = [];
@@ -8581,7 +8582,7 @@ function parseFlexOCR(rawText, geo) {
     var solid = _merged.filter(function(r) { return r.support >= 2; });
     if (!solid.length && totalReads === 1) solid = _merged.slice();
     if (!solid.length) {
-      if (withDepot) for (i = 0; i < n; i++) out[i] = i + 1;   // index 0 is the depot (#1)
+      if (withDepot) for (i = 0; i < n; i++) out[i] = i + depotNo;   // index 0 is the depot row (its number is depotNo)
       return out;
     }
     for (i = 0; i < n; i++) {
@@ -9365,6 +9366,18 @@ function parseFlexOCR(rawText, geo) {
   // only treated as a repeat when 3 or more consecutive stops match an earlier run, address for address, in order, with at
   // least 2 different addresses (six deliveries to one building in a row are real). Unreadable blocks match anything.
   var _dupExtra = 0;
+  var _dnC = null;
+  // New Flex layout: the warehouse row is unnumbered and the first delivery is #1. Older layout: the warehouse was circle #1 and the
+  // first delivery #2. The numbers read from the circles say which one this screenshot is (default: new layout).
+  function _dn() {
+    if (_dnC === null) {
+      var c1 = 0, c2 = 0;
+      _blockLog.forEach(function(e, k) { if (e.read == null) return; var o = e.read - k; if (o === 1) c1++; else if (o === 2) c2++; });
+      _dnC = (c2 >= 2 && c2 > c1) ? 1 : 0;
+    }
+    return _dnC;
+  }
+  _dn();
   (function() {
     var n = _blockLog.length; if (n < 6) return;
     function key(e) {
@@ -9452,7 +9465,7 @@ function parseFlexOCR(rawText, geo) {
     function offs(from, step) {
       var out = [], q = from;
       for (; q >= 0 && q < _blockLog.length && out.length < 3; q += step) { var rd = _blockLog[q].read; if (rd != null) out.push(rd - q); }
-      if (step < 0 && q < 0 && out.length < 3 && _depotFirst) out.push(2);       // the depot row is #1, one position above the first block
+      if (step < 0 && q < 0 && out.length < 3 && _depotFirst) out.push(_dn() + 1);       // the depot row sits one position above the first block
       return out;
     }
     function allSame(a) { return a.length > 0 && a.every(function(v) { return v === a[0]; }); }
@@ -9534,7 +9547,7 @@ function parseFlexOCR(rawText, geo) {
     }
     toDrop.forEach(_dropBlock);
   })();
-  var _serials = _resolveSerials(_blockLog.map(function(e) { return e.read; }), _depotFirst);
+  var _serials = _resolveSerials(_blockLog.map(function(e) { return e.read; }), _depotFirst, _dn());
   // Amazon numbers every block consecutively from the depot (#1), so on a COMPLETE capture - the depot row at the top, the
   // "you'll see them in your itinerary" text at the bottom, and exactly one "Deliver ..." line for every block read - block k
   // is stop #k+2. Circle digits are the least reliable part of the screenshot: stray digits can agree with each other and move
@@ -9544,7 +9557,7 @@ function parseFlexOCR(rawText, geo) {
   if (_depotFirst && /assigned more stops|see them in your itinerary/i.test(rawText) && _blockLog.length >= 3) {
     var _dlines = (String(rawText).match(/^\s*deliver\s+\w+\s+packages?\b/gim) || []).length;
     if (_dlines === _blockLog.length) {
-      for (var _rk = 0; _rk < _serials.length; _rk++) { if (_serials[_rk] !== _rk + 2) { _serials[_rk] = _rk + 2; _realigned++; } }
+      for (var _rk = 0; _rk < _serials.length; _rk++) { if (_serials[_rk] !== _rk + 1 + _dn()) { _serials[_rk] = _rk + 1 + _dn(); _realigned++; } }
     }
   }
   results.forEach(function(r) { r._sn = []; r._pk = {}; r._unres = 0; });
@@ -9630,6 +9643,7 @@ function parseFlexOCR(rawText, geo) {
   _blockLog.forEach(function(e, k) { var v = _serials[k]; if (v != null && _metaSn.indexOf(v) === -1) _metaSn.push(v); });
   results._meta = {
     depotFirst: _depotFirst,
+    firstNo: _dn() + 1,
     endMarker: /assigned more stops|see them in your itinerary/i.test(rawText),
     serials: _metaSn,
     unresolved: _serials.filter(function(v) { return v == null; }).length,
@@ -11091,9 +11105,9 @@ function _buildTagHtml() {
 // The savings are honest estimates, not a promise: 16 stops, Amazon-style order about 13% longer than the best one found.
 var SAMPLE_ENABLED = true;
 var SAMPLE_DATA = {
-  // [house number, street, packages, lat, lon], in Amazon's order: Flex stop number = position + 2
+  // [house number, street, packages, lat, lon], in Amazon's order: Flex stop number = position + 1
   stops: [[2310, "Pearl St", 1, 39.75383, -104.9781], [2105, "Logan St", 1, 39.7504, -104.9819], [1760, "Grant St", 1, 39.74464, -104.9838], [1930, "Washington St", 2, 39.74748, -104.9762], [1870, "Ogden St", 2, 39.74648, -104.9724], [1225, "Lincoln St", 1, 39.73571, -104.9857], [1480, "Pennsylvania St", 1, 39.73997, -104.98], [1615, "Clarkson St", 1, 39.74222, -104.9743], [1350, "Ogden St", 3, 39.73779, -104.9724], [1105, "Pennsylvania St", 1, 39.7337, -104.98], [1090, "Pearl St", 1, 39.73345, -104.9781], [960, "Logan St", 2, 39.73128, -104.9819], [720, "Grant St", 1, 39.72727, -104.9838], [515, "Pennsylvania St", 1, 39.72385, -104.98], [610, "Clarkson St", 1, 39.72544, -104.9743], [845, "Washington St", 1, 39.72936, -104.9762]],
-  optFlex: [2, 3, 4, 5, 6, 9, 10, 8, 7, 11, 12, 13, 14, 15, 16, 17],
+  optFlex: [1, 2, 3, 4, 5, 8, 9, 7, 6, 10, 11, 12, 13, 14, 15, 16],
   depot: {"lat": 39.7587, "lon": -104.9832}, home: {"lat": 39.73195, "lon": -104.9743},
   savings: { origKm: 13.2, optKm: 11.5, origMin: 27, optMin: 24, savedKm: 1.7, savedMin: 3 }
 };
@@ -11110,7 +11124,7 @@ function startSample() {
   var D = SAMPLE_DATA, byFlex = {};
   var stops = D.stops.map(function(r, i) {
     var o = { id: 'smp' + i, address: r[0] + ' ' + r[1] + ', Denver, CO', coords: { lat: r[3], lon: r[4] },
-              flexNum: i + 2, packageNums: [i + 2], pkgCount: r[2], scanned: true };
+              flexNum: i + 1, packageNums: [i + 1], pkgCount: r[2], scanned: true };
     byFlex[o.flexNum] = o; return o;
   });
   S._sample = true;

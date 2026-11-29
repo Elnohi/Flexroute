@@ -3,7 +3,7 @@
 //     users on their next cold launch. The network-first design only helped
 //     partially before, because Chrome's HTTP cache underneath was still
 //     returning stale flexroute.html in Custom Tab / TWA sessions.
-const CACHE = 'flexroute-v93';   // v93 = v92 + Done tries every way to close the app at shift end
+const CACHE = 'flexroute-v94';   // v94 = v93 + stop numbers shown as Amazon's Stop number (list number minus 1)
 
 const SHELL = ['/flexroute.html', '/index.html', '/'];
 
