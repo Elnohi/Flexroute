@@ -404,7 +404,7 @@ hr.dv{border:none;border-top:1px solid var(--brd);margin:11px 0}
   // 'standalone' = launched from the home screen (iOS "Add to Home Screen", or an installed PWA/Android app).
   var FR_DISPLAY = (window.navigator.standalone === true ||
     (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches)) ? 'standalone' : 'browser';
-  var FR_BUILD = 'v2026.11.29-v95';
+  var FR_BUILD = 'v2026.11.30-v96';
   var FR_PLATFORM = /iphone|ipad|ipod/i.test(navigator.userAgent) ? 'ios'
     : (/android/i.test(navigator.userAgent) ? 'android' : 'other');
 
@@ -620,7 +620,9 @@ const FREE_TRIAL_ROUTE_LIMIT = 5;
 // DISPLAY time only — see applyTrialStopCap() below for why this never
 // touches the optimizer inputs or the locked twoOptImprove/osrmTrip/
 // osrmRoute functions themselves.
-const TRIAL_STOP_LIMIT = 15;
+// v96: no stop cap on trial routes -- the 5 free routes are complete routes (every stop optimized).
+// Infinity keeps applyTrialStopCap()/vResult() paths dormant without touching them.
+const TRIAL_STOP_LIMIT = Infinity;
 
 // Called once, right after a route finishes optimizing (both the GPS/OSRM
 // success path and the haversine fallback path), before entering the
