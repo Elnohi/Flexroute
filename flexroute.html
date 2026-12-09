@@ -404,7 +404,7 @@ hr.dv{border:none;border-top:1px solid var(--brd);margin:11px 0}
   // 'standalone' = launched from the home screen (iOS "Add to Home Screen", or an installed PWA/Android app).
   var FR_DISPLAY = (window.navigator.standalone === true ||
     (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches)) ? 'standalone' : 'browser';
-  var FR_BUILD = 'v2026.11.30-v96';
+  var FR_BUILD = 'v2026.12.08-v97';
   var FR_PLATFORM = /iphone|ipad|ipod/i.test(navigator.userAgent) ? 'ios'
     : (/android/i.test(navigator.userAgent) ? 'android' : 'other');
 
@@ -3822,7 +3822,7 @@ function vPaywall() {
   <div style="text-align:center;margin-bottom:16px">
     <button id="paywallBackBtn" style="background:transparent;border:none;color:var(--t3);font-size:13px;cursor:pointer;text-decoration:underline;padding:8px">${t('pay_back_to_app')}</button>
   </div>
-  <div style="text-align:center;font-size:12px;color:var(--t3)">${t('pay_billing_question')} <a href="mailto:flexrouteapp@gmail.com" style="color:var(--t3);text-decoration:underline">flexrouteapp@gmail.com</a></div>
+  <div style="text-align:center;font-size:12px;color:var(--t3)">${t('pay_billing_question')} <a href="mailto:flexrouteapp@gmail.com" style="color:var(--t3);text-decoration:underline">flexrouteapp@gmail.com</a> &middot; <a href="https://wa.me/16476955181" target="_blank" rel="noopener" style="color:var(--t3);text-decoration:underline">WhatsApp</a></div>
   <div style="padding-bottom:16px"></div>
 
 </div>`;}
@@ -3977,6 +3977,7 @@ function vSetup() {
       <a href="/refund.html" target="_blank" style="display:inline-block;padding:9px 13px;border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.02);color:var(--inf);text-decoration:none;font-size:13px;font-weight:600">Refund Policy</a>
       <a href="/security.html" target="_blank" style="display:inline-block;padding:9px 13px;border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.02);color:var(--inf);text-decoration:none;font-size:13px;font-weight:600">Security</a>
       <a href="/contact.html" target="_blank" style="display:inline-block;padding:9px 13px;border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.02);color:var(--inf);text-decoration:none;font-size:13px;font-weight:600">Contact</a>
+      <a href="https://wa.me/16476955181" target="_blank" rel="noopener" style="display:inline-block;padding:9px 13px;border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.02);color:var(--inf);text-decoration:none;font-size:13px;font-weight:600">WhatsApp</a>
     </div>
     <div style="font-size:13px;color:var(--t3);margin-top:10px">Not affiliated with Amazon.com, Inc.</div>
   </div>

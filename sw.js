@@ -3,7 +3,7 @@
 //     users on their next cold launch. The network-first design only helped
 //     partially before, because Chrome's HTTP cache underneath was still
 //     returning stale flexroute.html in Custom Tab / TWA sessions.
-const CACHE = 'flexroute-v96';   // v96 = v95 + trial routes are complete (no 15-stop cap)
+const CACHE = 'flexroute-v97';   // v97 = v96 + WhatsApp contact link
 
 const SHELL = ['/flexroute.html', '/index.html', '/'];
 
