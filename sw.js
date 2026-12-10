@@ -3,7 +3,7 @@
 //     users on their next cold launch. The network-first design only helped
 //     partially before, because Chrome's HTTP cache underneath was still
 //     returning stale flexroute.html in Custom Tab / TWA sessions.
-const CACHE = 'flexroute-v99';   // v99 = v98 + optional sliced reading of very tall screenshots (off unless ?slice=1)
+const CACHE = 'flexroute-v100';   // v100 = v99 with sliced reading of very tall screenshots on by default
 
 const SHELL = ['/flexroute.html', '/index.html', '/'];
 
