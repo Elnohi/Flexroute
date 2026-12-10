@@ -404,7 +404,7 @@ hr.dv{border:none;border-top:1px solid var(--brd);margin:11px 0}
   // 'standalone' = launched from the home screen (iOS "Add to Home Screen", or an installed PWA/Android app).
   var FR_DISPLAY = (window.navigator.standalone === true ||
     (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches)) ? 'standalone' : 'browser';
-  var FR_BUILD = 'v2026.12.10-v100';
+  var FR_BUILD = 'v2026.12.10-v101';
   var FR_PLATFORM = /iphone|ipad|ipod/i.test(navigator.userAgent) ? 'ios'
     : (/android/i.test(navigator.userAgent) ? 'android' : 'other');
 
@@ -7785,7 +7785,7 @@ async function _sliceVision(b64, mediaType) {
     if (!W || H < W * 5) return null;
     var cv = document.createElement('canvas'); cv.width = W; cv.height = H;
     var cx = cv.getContext('2d', { willReadFrequently: true }); cx.drawImage(img, 0, 0);
-    var x0 = Math.round(W * 0.25), x1 = Math.round(W * 0.97), bw = x1 - x0;
+    var x0 = Math.round(W * 0.30), x1 = Math.round(W * 0.86), bw = x1 - x0;   // the divider lines span only the card area
     function rowStat(y) {
       var d = cx.getImageData(x0, y, bw, 1).data, sum = 0, sq = 0, n = bw;
       for (var i = 0; i < d.length; i += 4) { var l = d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11; sum += l; sq += l * l; }
@@ -7794,11 +7794,11 @@ async function _sliceVision(b64, mediaType) {
     var step = Math.round(Math.max(1500, W * 2.3)), cuts = [0], target = step;
     while (target < H - step * 0.4) {
       var best = -1, lo = Math.max(cuts[cuts.length - 1] + Math.round(step * 0.5), target - Math.round(step * 0.25)), hi = Math.min(H - 50, target + Math.round(step * 0.25));
-      var bg = rowStat(lo).m, bestScore = 1e9;
+      var bestScore = 1e9;
       for (var y = lo; y < hi; y++) {
         var st = rowStat(y);
-        // a divider: a flat row (no text on it) that is clearly lighter than the blank rows around it
-        if (st.sd < 5 && st.m > bg + 6) { var sc = Math.abs(y - target); if (sc < bestScore) { bestScore = sc; best = y; } }
+        // a divider: a flat row (no text on it) that is clearly lighter than the rows just above and below it
+        if (st.sd < 5 && st.m > rowStat(y - 4).m + 6 && st.m > rowStat(y + 4).m + 6) { var sc = Math.abs(y - target); if (sc < bestScore) { bestScore = sc; best = y; } }
       }
       if (best < 0) return null;                                  // cannot find a safe place to cut: do not guess
       cuts.push(best + 2); target = best + step;
