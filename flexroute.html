@@ -404,7 +404,7 @@ hr.dv{border:none;border-top:1px solid var(--brd);margin:11px 0}
   // 'standalone' = launched from the home screen (iOS "Add to Home Screen", or an installed PWA/Android app).
   var FR_DISPLAY = (window.navigator.standalone === true ||
     (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches)) ? 'standalone' : 'browser';
-  var FR_BUILD = 'v2026.12.08-v97';
+  var FR_BUILD = 'v2026.12.10-v98';
   var FR_PLATFORM = /iphone|ipad|ipod/i.test(navigator.userAgent) ? 'ios'
     : (/android/i.test(navigator.userAgent) ? 'android' : 'other');
 
@@ -9549,6 +9549,31 @@ function parseFlexOCR(rawText, geo) {
       if (cands.length >= excess) cands.sort(function(x, y) { return _fragScore(y) - _fragScore(x); }).slice(0, excess).forEach(function(c) { toDrop.push(c); });
     }
     toDrop.forEach(_dropBlock);
+  })();
+  // No circle could be read and the text shows a RUN of two or more stops again, in the same order, right after they were
+  // listed (a scrolling capture that overlapped itself). Those blocks are the same stops seen twice, not new deliveries:
+  // leave them out before numbering, or they take new numbers and every stop after them is numbered too late.
+  (function() {
+    function ak(e) { return String((e.ref && e.ref.address) || '').split(',')[0].toLowerCase().replace(/[^a-z0-9]/g, ''); }
+    var n = _blockLog.length, drop = {}, any = false;
+    for (var j = 2; j < n - 1; j++) {
+      if (drop[j]) continue;
+      for (var i = 0; i < j - 1; i++) {
+        var run = 0;
+        while (j + run < n && i + run < j && !drop[j + run] && ak(_blockLog[j + run]) && ak(_blockLog[j + run]) === ak(_blockLog[i + run]) &&
+               _blockLog[j + run].read == null && _blockLog[i + run].read == null && _blockLog[j + run].kind === 'ok') run++;
+        if (run >= 2) { for (var r = 0; r < run; r++) drop[j + r] = true; any = true; break; }
+      }
+    }
+    if (!any) return;
+    var gone = _blockLog.filter(function(e, q) { return drop[q]; });
+    _blockLog = _blockLog.filter(function(e, q) { return !drop[q]; });
+    gone.forEach(function(e) {
+      var tot = 0, c = 0; _blockLog.forEach(function(x) { if (x.kind === 'ok' && x.ref === e.ref) { tot += x.pk; c++; } });
+      if (c) e.ref.pkgCount = tot || 1;
+    });
+    _overlap = _overlap || { rows: gone.length, from: 0, to: 0 };
+    if (typeof trackEvent === 'function') trackEvent('ocr_overlap_removed', { rows: gone.length, text_only: 1 });
   })();
   var _serials = _resolveSerials(_blockLog.map(function(e) { return e.read; }), _depotFirst, _dn());
   // Amazon numbers every block consecutively from the depot (#1), so on a COMPLETE capture - the depot row at the top, the
