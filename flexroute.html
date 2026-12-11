@@ -404,7 +404,7 @@ hr.dv{border:none;border-top:1px solid var(--brd);margin:11px 0}
   // 'standalone' = launched from the home screen (iOS "Add to Home Screen", or an installed PWA/Android app).
   var FR_DISPLAY = (window.navigator.standalone === true ||
     (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches)) ? 'standalone' : 'browser';
-  var FR_BUILD = 'v2026.12.10-v102';
+  var FR_BUILD = 'v2026.12.10-v103';
   var FR_PLATFORM = /iphone|ipad|ipod/i.test(navigator.userAgent) ? 'ios'
     : (/android/i.test(navigator.userAgent) ? 'android' : 'other');
 
@@ -9288,7 +9288,7 @@ function parseFlexOCR(rawText, geo) {
     var raw = String((entry.ref && entry.ref.raw) || '');
     return (/^[A-Z0-9]{1,3}\s*-\s*\d{2}\.\d/i.test(raw) ? 2 : 0) + (raw.length <= 24 ? 1 : 0);
   }
-  var _geoUsed = false, _geoWhy = '', _geoBadges = false, _overlap = null;
+  var _geoUsed = false, _geoWhy = '', _geoBadges = false, _overlap = null, _ovRows = 0;
   if (geo && geo.anchors) {
     var _al = _blockLog.filter(function(e) { return e.sched !== undefined; });
     if (_al.length > geo.anchors) {
@@ -9336,6 +9336,7 @@ function parseFlexOCR(rawText, geo) {
         // The route total is only believed when it is at least the number of rows seen; the repeats had pushed that count above it.
         if (geo.total == null && geo.totalRaw != null && geo.totalRaw >= geo.anchors) geo.total = geo.totalRaw;
         _overlap = { rows: dupIdx.length, from: Math.min.apply(null, nums), to: Math.max.apply(null, nums) };
+        _ovRows += dupIdx.length;           // repeated rows left out on purpose: their "Deliver" lines are not missing stops
         if (typeof trackEvent === 'function') trackEvent('ocr_overlap_removed', { rows: dupIdx.length });
       })();
       // (a) circle numbers: exact serials, straight from the left edge of each row
@@ -9627,6 +9628,7 @@ function parseFlexOCR(rawText, geo) {
       if (c) e.ref.pkgCount = tot || 1;
     });
     _overlap = _overlap || { rows: gone.length, from: 0, to: 0 };
+    _ovRows += gone.length;
     if (typeof trackEvent === 'function') trackEvent('ocr_overlap_removed', { rows: gone.length, text_only: 1 });
   })();
   var _serials = _resolveSerials(_blockLog.map(function(e) { return e.read; }), _depotFirst, _dn());
@@ -9716,7 +9718,7 @@ function parseFlexOCR(rawText, geo) {
   // stops produce so the comparison is fair.
   var _multiPkgExtra = 0;
   results.forEach(function(r) { if (r.pkgCount > 1) _multiPkgExtra += r.pkgCount; });
-  var _accountedFor = results.length + _skippedBlocks + _multiPkgExtra + _dupExtra;
+  var _accountedFor = results.length + _skippedBlocks + _multiPkgExtra + _dupExtra + _ovRows;
   if (_deliverMatches.length > _accountedFor + 1) {  // +1 tolerance for OCR noise
     results._possibleMissing = _deliverMatches.length - _accountedFor;
   }
