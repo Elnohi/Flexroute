@@ -404,7 +404,7 @@ hr.dv{border:none;border-top:1px solid var(--brd);margin:11px 0}
   // 'standalone' = launched from the home screen (iOS "Add to Home Screen", or an installed PWA/Android app).
   var FR_DISPLAY = (window.navigator.standalone === true ||
     (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches)) ? 'standalone' : 'browser';
-  var FR_BUILD = 'v2026.12.10-v106';
+  var FR_BUILD = 'v2026.12.10-v107';
   var FR_PLATFORM = /iphone|ipad|ipod/i.test(navigator.userAgent) ? 'ios'
     : (/android/i.test(navigator.userAgent) ? 'android' : 'other');
 
@@ -9310,6 +9310,27 @@ function parseFlexOCR(rawText, geo) {
       // never a second delivery (Flex numbers are unique). Leave the repeats out BEFORE numbering and counting. Left in,
       // the repeated run breaks the consecutive numbering (everything after it looks nine places too late) and its package
       // counts are added to the first reading: 36 packages scanned as 45, and numbers like #1 and #2 on stops 10 and 11.
+      // Single-digit circles are sometimes missed by the reader while the rest are read (seen: -,4,5,6,-,8,-,10). When the circles that
+      // WERE read agree with each other exactly (each step equals the number of rows between them), the missing ones are the numbers
+      // in between, and before/after. A missing circle at the top on a stop that appears again further down is that repeat: it takes
+      // the repeat's number, so the repeat is removed below instead of being numbered by position.
+      (function() {
+        var bd = geo.badges, ix = [], k, i;
+        bd.forEach(function(b, q) { if (b !== null) ix.push(q); });
+        if (ix.length < 3 || ix.length >= bd.length || ix.length < 0.5 * bd.length) return;
+        for (k = 1; k < ix.length; k++) if (bd[ix[k]] - bd[ix[k - 1]] !== ix[k] - ix[k - 1]) return;
+        var out = bd.slice();
+        function ak2(e) { return String((e.ref && e.ref.address) || '').split(',')[0].toLowerCase().replace(/[^a-z0-9]/g, ''); }
+        for (k = 1; k < ix.length; k++) for (i = ix[k - 1] + 1; i < ix[k]; i++) out[i] = bd[ix[k - 1]] + (i - ix[k - 1]);
+        for (i = ix[ix.length - 1] + 1; i < bd.length; i++) out[i] = bd[ix[ix.length - 1]] + (i - ix[ix.length - 1]);
+        for (i = ix[0] - 1; i >= 0; i--) {
+          var same = -1, r;
+          for (r = i + 1; r < bd.length; r++) if (out[r] !== null && ak2(_al[r]) && ak2(_al[r]) === ak2(_al[i])) { same = r; break; }
+          out[i] = same >= 0 ? out[same] : bd[ix[0]] - (ix[0] - i);
+          if (out[i] < 1) return;
+        }
+        geo = Object.assign({}, geo, { badges: out });
+      })();
       (function() {
         var bd0 = geo.badges, first = {}, dupIdx = [], maxKept = null;
         function akey(e) { return String((e.ref && e.ref.address) || '').split(',')[0].toLowerCase().replace(/[^a-z0-9]/g, ''); }
