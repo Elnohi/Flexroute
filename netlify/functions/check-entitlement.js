@@ -12,7 +12,7 @@
 // Contract:
 //   POST /.netlify/functions/check-entitlement
 //   Body: { email: "<verified email>" }
-//   Response (200): { paid: boolean, plan: "monthly"|"yearly"|null }
+//   Response (200): { paid: boolean, plan: "monthly"|"yearly"|null, ending?: boolean, ends_at?: <unix seconds when access ends; 0 unless it is set to end> }
 //   Response (4xx/5xx): { error, code }
 
 const Stripe = require('stripe');
@@ -66,6 +66,10 @@ async function handleCheckEntitlement(body, stripe) {
 
     // Check subscriptions across all matching customers (defensive — in
     // case more than one Customer record somehow exists for this email).
+    // `found` keeps the first granting plan (as before) plus, across ALL granting
+    // subscriptions, when access ends and whether every one of them is set to end
+    // (a 30-day pass, or a subscription cancelled at period end), so the app can offer a renewal.
+    let found = null;
     for (const customer of customers.data) {
       const subs = await stripe.subscriptions.list({
         customer: customer.id,
@@ -86,10 +90,15 @@ async function handleCheckEntitlement(body, stripe) {
 
           const interval = item && item.price && item.price.recurring && item.price.recurring.interval;
           const plan = interval === 'year' ? 'yearly' : (interval === 'month' ? 'monthly' : null);
-          return { statusCode: 200, body: { paid: true, plan: plan } };
+          const endSec = sub.current_period_end || (item && item.current_period_end) || 0;
+          const until = sub.cancel_at || endSec;
+          const ending = !!(sub.cancel_at_period_end || sub.cancel_at);
+          if (!found) found = { plan: plan, until: until, ending: ending };
+          else { if (until > found.until) found.until = until; found.ending = found.ending && ending; }
         }
       }
     }
+    if (found) return { statusCode: 200, body: { paid: true, plan: found.plan, ending: found.ending, ends_at: found.ending ? found.until : 0 } };
     return { statusCode: 200, body: { paid: false, plan: null } };
   } catch (e) {
     console.error('[FlexRoute] check-entitlement error:', e && e.message);

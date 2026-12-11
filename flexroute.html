@@ -404,7 +404,7 @@ hr.dv{border:none;border-top:1px solid var(--brd);margin:11px 0}
   // 'standalone' = launched from the home screen (iOS "Add to Home Screen", or an installed PWA/Android app).
   var FR_DISPLAY = (window.navigator.standalone === true ||
     (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches)) ? 'standalone' : 'browser';
-  var FR_BUILD = 'v2026.12.10-v107';
+  var FR_BUILD = 'v2026.12.11-v108';
   var FR_PLATFORM = /iphone|ipad|ipod/i.test(navigator.userAgent) ? 'ios'
     : (/android/i.test(navigator.userAgent) ? 'android' : 'other');
 
@@ -1304,6 +1304,10 @@ window.addEventListener('load', () => {
       body: JSON.stringify({ email: S.userEmail })
     }).then(function(r) { return r.json(); }).then(function(d) {
       var newEntitlement = d.paid ? 'paid' : (S.entitlement === 'trial_used' ? 'trial_used' : 'trial_available');
+      try {   // when access ends, if it is set to end (a 30-day pass or a cancelled plan): drives the renewal banner
+        var _pe = (d.paid && d.ending && d.ends_at) ? String(d.ends_at * 1000) : '';
+        if ((localStorage.getItem('fr_pass_end') || '') !== _pe) { if (_pe) localStorage.setItem('fr_pass_end', _pe); else localStorage.removeItem('fr_pass_end'); render(); }
+      } catch (e) {}
       if (newEntitlement !== S.entitlement) {
         S.entitlement = newEntitlement;
         localStorage.setItem('fr_entitlement', newEntitlement);
@@ -2081,6 +2085,12 @@ var LANGS = {
     sa_other: 'Something else',
     pay_pass: 'Just need one month? Pay once, no renewal',
     pay_pass_note: 'One payment of $9.99 \u00b7 30 days of access \u00b7 nothing renews',
+    renew_title: 'Your FlexRoute access ends in {n} days',
+    renew_title_1: 'Your FlexRoute access ends in 1 day',
+    renew_title_0: 'Your FlexRoute access ends today',
+    renew_monthly: 'Keep going: monthly, $9.99',
+    renew_note: 'Renews automatically \u00b7 cancel anytime',
+    renew_pass: 'Or buy another 30-day pass',
     review_title: 'Nice work \u2014 shift done',
     review_sub: 'If FlexRoute saved you time today, a rating on Google Play helps other drivers find it.',
     review_sub_web: 'Got 15 seconds? Three quick questions would really help us improve it.',
@@ -3831,6 +3841,37 @@ function vPaywall() {
 // Set to false to hide the "pay once, no renewal" option without touching anything else.
 var PASS_ENABLED = true;
 
+function _renewBannerHtml() {
+  try {
+    if (S.entitlement !== 'paid') return '';
+    var end = parseInt(localStorage.getItem('fr_pass_end') || '0', 10);
+    if (!end) return '';
+    var days = Math.ceil((end - Date.now()) / 86400000);
+    if (days > 3 || days < 0) return '';
+    if (typeof trackEvent === 'function' && !sessionStorage.getItem('fr_renew_seen')) { sessionStorage.setItem('fr_renew_seen', '1'); trackEvent('renew_banner_shown', { days_left: days }); }
+    var title = days === 0 ? t('renew_title_0') : (days === 1 ? t('renew_title_1') : t('renew_title').replace('{n}', days));
+    return '<div style="background:linear-gradient(135deg,rgba(255,153,0,0.15),rgba(255,153,0,0.06));border:1px solid rgba(255,153,0,0.4);border-radius:12px;padding:12px 14px;margin-top:8px">'
+      + '<div style="font-family:var(--sans);font-size:14px;font-weight:700;color:var(--acc);margin-bottom:8px">' + escH(title) + '</div>'
+      + '<button id="renewMonthlyBtn" class="btn bp" style="height:46px;width:100%">' + escH(t('renew_monthly')) + '</button>'
+      + '<div style="font-size:11.5px;color:var(--t3);text-align:center;margin-top:6px">' + escH(t('renew_note')) + '</div>'
+      + (PASS_ENABLED ? '<button id="renewPassBtn" style="background:transparent;border:none;color:var(--t3);font-size:12.5px;text-decoration:underline;cursor:pointer;width:100%;padding:8px 0 0">' + escH(t('renew_pass')) + '</button>' : '')
+      + '</div>';
+  } catch (e) { return ''; }
+}
+document.addEventListener('click', async function(ev) {
+  var b = ev.target && ev.target.closest ? ev.target.closest('#renewMonthlyBtn, #renewPassBtn') : null;
+  if (!b) return;
+  var plan = b.id === 'renewPassBtn' ? 'month_pass' : 'monthly';
+  if (typeof trackEvent === 'function') { trackEvent('renew_banner_clicked', { plan: plan }); trackEvent('checkout_link_clicked', { plan: plan, had_email: !!S.userEmail }); }
+  b.disabled = true;
+  try {
+    var r = await fetch('/.netlify/functions/create-checkout-session', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: S.userEmail, plan: plan }) });
+    var d = await r.json();
+    if (!r.ok || !d.url) throw new Error(d.error || 'checkout failed');
+    window.location.href = d.url;
+  } catch (e) { b.disabled = false; toast(t('pay_checkout_failed')); }
+});
+
 function bindPaywall() {
   var selected = 'monthly';
   function refreshCardStyles() {
@@ -4020,6 +4061,9 @@ function vInput() {
   h += '<div class="hbtns" style="gap:8px">' + langPill() + unitPill() + acctPill();
   if (cnt) h += '<button class="ib" id="clrBtn" style="color:var(--err);border-color:rgba(255,68,85,.25)" title="Clear all stops">&#10005;</button>';
   h += '</div></div>';
+
+  // ── Renewal banner: access is set to end within 3 days (a 30-day pass or a cancelled plan) ──
+  h += _renewBannerHtml();
 
   // ── Grandfathering countdown banner ──
   // Shows only for legacy_free users in the last 7 days before expiry.
