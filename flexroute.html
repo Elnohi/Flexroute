@@ -404,7 +404,7 @@ hr.dv{border:none;border-top:1px solid var(--brd);margin:11px 0}
   // 'standalone' = launched from the home screen (iOS "Add to Home Screen", or an installed PWA/Android app).
   var FR_DISPLAY = (window.navigator.standalone === true ||
     (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches)) ? 'standalone' : 'browser';
-  var FR_BUILD = 'v2026.12.10-v103';
+  var FR_BUILD = 'v2026.12.10-v104';
   var FR_PLATFORM = /iphone|ipad|ipod/i.test(navigator.userAgent) ? 'ios'
     : (/android/i.test(navigator.userAgent) ? 'android' : 'other');
 
@@ -9340,8 +9340,11 @@ function parseFlexOCR(rawText, geo) {
         if (typeof trackEvent === 'function') trackEvent('ocr_overlap_removed', { rows: dupIdx.length });
       })();
       // (a) circle numbers: exact serials, straight from the left edge of each row
-      var _bd = geo.badges, _nn = _bd.filter(function(b) { return b !== null; }), _inc = true, _steps = 0, _prevB = null;
-      _bd.forEach(function(b) { if (b === null) return; if (_prevB !== null) { if (b <= _prevB) _inc = false; else _steps += (b - _prevB - 1); } _prevB = b; });
+      var _bd = geo.badges, _nn = _bd.filter(function(b) { return b !== null; }), _inc = true, _steps = 0, _prevB = null, _resets = 0;
+      // One step back is allowed (a screenshot that shows the end of the previous capture, then repeats stops: 9, 4, 5, 6 ...).
+      // Jumps inside a run still count as steps, so a misread digit is still caught.
+      _bd.forEach(function(b) { if (b === null) return; if (_prevB !== null) { if (b <= _prevB) _resets++; else _steps += (b - _prevB - 1); } _prevB = b; });
+      if (_resets > 1) _inc = false;
       if (_nn.length >= 0.85 * _bd.length && _inc && _steps <= 2) {
         _al.forEach(function(e, q) { e.read = _bd[q]; });
         _geoBadges = true;
@@ -9718,6 +9721,9 @@ function parseFlexOCR(rawText, geo) {
   // stops produce so the comparison is fair.
   var _multiPkgExtra = 0;
   results.forEach(function(r) { if (r.pkgCount > 1) _multiPkgExtra += r.pkgCount; });
+  // A "Deliver ..." line above the first "Scheduled" is the cut-off bottom of the previous stop (the top edge of this screenshot).
+  var _firstSchedAt = rawText.search(/sched/i);
+  if (_firstSchedAt > 0) _multiPkgExtra += (rawText.slice(0, _firstSchedAt).match(/deliver\s+(?:one|two|three|four|five|six|seven|eight|nine|ten|\d+)\s+packages?/gi) || []).length;
   var _accountedFor = results.length + _skippedBlocks + _multiPkgExtra + _dupExtra + _ovRows;
   if (_deliverMatches.length > _accountedFor + 1) {  // +1 tolerance for OCR noise
     results._possibleMissing = _deliverMatches.length - _accountedFor;
