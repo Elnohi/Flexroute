@@ -404,7 +404,7 @@ hr.dv{border:none;border-top:1px solid var(--brd);margin:11px 0}
   // 'standalone' = launched from the home screen (iOS "Add to Home Screen", or an installed PWA/Android app).
   var FR_DISPLAY = (window.navigator.standalone === true ||
     (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches)) ? 'standalone' : 'browser';
-  var FR_BUILD = 'v2026.12.10-v104';
+  var FR_BUILD = 'v2026.12.10-v105';
   var FR_PLATFORM = /iphone|ipad|ipod/i.test(navigator.userAgent) ? 'ios'
     : (/android/i.test(navigator.userAgent) ? 'android' : 'other');
 
@@ -9288,7 +9288,7 @@ function parseFlexOCR(rawText, geo) {
     var raw = String((entry.ref && entry.ref.raw) || '');
     return (/^[A-Z0-9]{1,3}\s*-\s*\d{2}\.\d/i.test(raw) ? 2 : 0) + (raw.length <= 24 ? 1 : 0);
   }
-  var _geoUsed = false, _geoWhy = '', _geoBadges = false, _overlap = null, _ovRows = 0;
+  var _geoUsed = false, _geoWhy = '', _geoBadges = false, _overlap = null, _ovRows = 0, _geoResets = 0;
   if (geo && geo.anchors) {
     var _al = _blockLog.filter(function(e) { return e.sched !== undefined; });
     if (_al.length > geo.anchors) {
@@ -9347,7 +9347,7 @@ function parseFlexOCR(rawText, geo) {
       if (_resets > 1) _inc = false;
       if (_nn.length >= 0.85 * _bd.length && _inc && _steps <= 2) {
         _al.forEach(function(e, q) { e.read = _bd[q]; });
-        _geoBadges = true;
+        _geoBadges = true; _geoResets = _resets;
       }
       // (b) package counts: from each row's right edge
       var _cn = geo.counts, _have = _cn.filter(function(c) { return c !== null; }).length;
@@ -9635,6 +9635,9 @@ function parseFlexOCR(rawText, geo) {
     if (typeof trackEvent === 'function') trackEvent('ocr_overlap_removed', { rows: gone.length, text_only: 1 });
   })();
   var _serials = _resolveSerials(_blockLog.map(function(e) { return e.read; }), _depotFirst, _dn());
+  // The circles were read straight from the screenshot and one step back was accepted (a repeat inside the picture): the numbers
+  // are exactly what Amazon printed, so the resolver, which only knows steady runs, must not rewrite them.
+  if (_geoBadges && _geoResets) _serials = _blockLog.map(function(e) { return e.read == null ? null : e.read; });
   // Amazon numbers every block consecutively from the depot (#1), so on a COMPLETE capture - the depot row at the top, the
   // "you'll see them in your itinerary" text at the bottom, and exactly one "Deliver ..." line for every block read - block k
   // is stop #k+2. Circle digits are the least reliable part of the screenshot: stray digits can agree with each other and move
