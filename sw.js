@@ -3,7 +3,7 @@
 //     users on their next cold launch. The network-first design only helped
 //     partially before, because Chrome's HTTP cache underneath was still
 //     returning stale flexroute.html in Custom Tab / TWA sessions.
-const CACHE = 'flexroute-v105';   // v105 = v104 + circles read with a repeat are kept as printed
+const CACHE = 'flexroute-v106';   // v106 = v105 + report shows what circles were seen per screenshot
 
 const SHELL = ['/flexroute.html', '/index.html', '/'];
 

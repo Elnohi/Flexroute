@@ -404,7 +404,7 @@ hr.dv{border:none;border-top:1px solid var(--brd);margin:11px 0}
   // 'standalone' = launched from the home screen (iOS "Add to Home Screen", or an installed PWA/Android app).
   var FR_DISPLAY = (window.navigator.standalone === true ||
     (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches)) ? 'standalone' : 'browser';
-  var FR_BUILD = 'v2026.12.10-v105';
+  var FR_BUILD = 'v2026.12.10-v106';
   var FR_PLATFORM = /iphone|ipad|ipod/i.test(navigator.userAgent) ? 'ios'
     : (/android/i.test(navigator.userAgent) ? 'android' : 'other');
 
@@ -6242,7 +6242,7 @@ async function handleFiles(files) {
       }
       unreadable += items._skipped || 0;
       possibleMissing += items._possibleMissing || 0;
-      S._scanTrace = (S._scanTrace || []).concat([{ file: (imgs[i] && imgs[i].name) ? String(imgs[i].name).slice(0, 30) : '', realigned: items._realigned || 0, rows: items._trace || [] }]);
+      S._scanTrace = (S._scanTrace || []).concat([{ file: (imgs[i] && imgs[i].name) ? String(imgs[i].name).slice(0, 30) : '', realigned: items._realigned || 0, geo: (items._meta && items._meta.geoDiag) || '', rows: items._trace || [] }]);
       if (items._meta) {
         _sumDepot = _sumDepot || !!items._meta.depotFirst; _sumFirst = items._meta.firstNo || _sumFirst;
         _sumEnd = _sumEnd || !!items._meta.endMarker;
@@ -9288,9 +9288,10 @@ function parseFlexOCR(rawText, geo) {
     var raw = String((entry.ref && entry.ref.raw) || '');
     return (/^[A-Z0-9]{1,3}\s*-\s*\d{2}\.\d/i.test(raw) ? 2 : 0) + (raw.length <= 24 ? 1 : 0);
   }
-  var _geoUsed = false, _geoWhy = '', _geoBadges = false, _overlap = null, _ovRows = 0, _geoResets = 0;
+  var _geoUsed = false, _geoWhy = '', _geoBadges = false, _overlap = null, _ovRows = 0, _geoResets = 0, _geoDiag = 'no word positions';
   if (geo && geo.anchors) {
     var _al = _blockLog.filter(function(e) { return e.sched !== undefined; });
+    _geoDiag = 'rows ' + geo.anchors + ', blocks ' + _al.length + ', circles seen ' + geo.badges.map(function(b) { return b == null ? '-' : b; }).join(',');
     if (_al.length > geo.anchors) {
       // More text blocks than stop rows on screen: the extras can only be fragments. Only skipped (unreadable)
       // blocks are ever dropped, most fragment-like first; a block that produced a real address never is.
@@ -9743,7 +9744,7 @@ function parseFlexOCR(rawText, geo) {
     newLayout: _newLayout,
     highCounts: _hiList,
     pkgWhy: _pkgWhy,
-    geoUsed: _geoUsed, geoBadges: _geoBadges, geoWhy: _geoWhy, overlap: _overlap,
+    geoUsed: _geoUsed, geoBadges: _geoBadges, geoWhy: _geoWhy, geoDiag: _geoDiag, overlap: _overlap,
     pkgMode: _geoUsed ? 'geo' : _clusterUsed ? 'cluster' : (_lineUsed || _okLog.filter(function(e) { return e.src === 'lone' && e.pkI != null; }).length * 2 > _iconBlocks ? 'lone' : (_iconBlocks > 0 ? 'row' : (_deliverBlocks > 0 ? 'deliver' : 'none'))),
     totalPackages: _totalPackages,                       // Amazon's own total for the route (new layout), else null
     countsFound: _okLog.filter(function(e) { return e.pkI != null || e.pkD != null; }).length,  // stops whose package count was actually read
@@ -10822,7 +10823,7 @@ function buildRouteReport() {
     L.push('');
     L.push('--- scan trace (block | circle read | resolved from reads | final number | kind | pkgs | address) ---');
     tr.forEach(function(f) {
-      L.push('file ' + (f.file || '?') + (f.realigned ? '  [numbers realigned to the list structure: ' + f.realigned + ']' : ''));
+      L.push('file ' + (f.file || '?') + (f.realigned ? '  [numbers realigned to the list structure: ' + f.realigned + ']' : '') + (f.geo ? '  [' + f.geo + ']' : ''));
       f.rows.slice(0, 80).forEach(function(w) {
         L.push(String(w.k + 1).padStart(3) + '  ' + String(w.read == null ? '-' : w.read).padStart(4) + '  ' + String(w.was == null ? '-' : w.was).padStart(4) + '  ' + String(w.num == null ? '-' : w.num).padStart(4) + '  ' + String(w.kind || '').padEnd(5) + ' ' + String(w.pk == null ? '' : w.pk).padStart(2) + '  ' + w.a);
       });
