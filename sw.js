@@ -3,7 +3,7 @@
 //     users on their next cold launch. The network-first design only helped
 //     partially before, because Chrome's HTTP cache underneath was still
 //     returning stale flexroute.html in Custom Tab / TWA sessions.
-const CACHE = 'flexroute-v108';   // v108 = v107 + renewal banner for access that is set to end
+const CACHE = 'flexroute-v109';   // v109 = v108 + report notes when a stop had no exact house number
 
 const SHELL = ['/flexroute.html', '/index.html', '/'];
 

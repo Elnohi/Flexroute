@@ -404,7 +404,7 @@ hr.dv{border:none;border-top:1px solid var(--brd);margin:11px 0}
   // 'standalone' = launched from the home screen (iOS "Add to Home Screen", or an installed PWA/Android app).
   var FR_DISPLAY = (window.navigator.standalone === true ||
     (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches)) ? 'standalone' : 'browser';
-  var FR_BUILD = 'v2026.12.11-v108';
+  var FR_BUILD = 'v2026.12.12-v109';
   var FR_PLATFORM = /iphone|ipad|ipod/i.test(navigator.userAgent) ? 'ios'
     : (/android/i.test(navigator.userAgent) ? 'android' : 'other');
 
@@ -10115,13 +10115,16 @@ async function fetchCandidates(q, limit) {
         trackEvent('geocode_label_filtered', { dropped: candidates.length - _pickL.length, kept: _pickL.length, exact: _exact.length ? 1 : 0, region: S.userState || 'unknown' });
       }
       if (_pickL.length) candidates = _pickL;
+      var _provNote = (_exact.length ? 'exact house number' : (_onStreet.length ? 'NO exact house number: ' + _onStreet.length + ' on-street candidate(s), nearest to the route centre won' : 'no candidate on that street'));
     }
-    if (!biasLat || !biasLon) return candidates[0];
+    if (!biasLat || !biasLon) { if (candidates[0] && _provNote) candidates[0]._prov = _provNote; return candidates[0]; }
     // Pick candidate closest to cluster centroid
-    return candidates.reduce(function(best, c) {
+    var _chosen = candidates.reduce(function(best, c) {
       return haversineKm(c.lat, c.lon, biasLat, biasLon) <
              haversineKm(best.lat, best.lon, biasLat, biasLon) ? c : best;
     });
+    if (_chosen && _provNote) _chosen._prov = _provNote;
+    return _chosen;
   }
 
   // Small pacing helper for the fallback cascade below. One geocode() call
@@ -10283,7 +10286,10 @@ async function fetchCandidates(q, limit) {
     } catch(e) {}
   }
 
-  if (result) _geoSet(address, result);
+  if (result) {
+    try { if (result._prov) { window._geoProv = window._geoProv || {}; window._geoProv[String(address).split(',')[0].trim().toLowerCase()] = result._prov; } } catch (e) {}
+    _geoSet(address, result);
+  }
   return result || null;
 }
 
@@ -10876,7 +10882,8 @@ function buildRouteReport() {
     prevId = cur;
     L.push(String(i + 1).padEnd(4) + (s.flexNum != null ? ('#' + s.flexNum) : '-').padEnd(6) + leg + (s.coords ? s.coords.lat.toFixed(5) + ',' + s.coords.lon.toFixed(5) : 'no coords').padEnd(24) + s.address +
            ((s.pkgCount || 1) > 1 ? '  [' + s.pkgCount + ' pkgs]' : '') +
-           (s.geoFixed ? '   <-- MOVED ' + s.geoFixed + ' m onto its own street' : '') + (s.addrWas ? ' (address corrected from "' + s.addrWas.split(',')[0] + '")' : '') + (s.geoSuspect ? '   <-- SUSPECT: ' + (s.geoNote || '') : ''));
+           (s.geoFixed ? '   <-- MOVED ' + s.geoFixed + ' m onto its own street' : '') + (s.addrWas ? ' (address corrected from "' + s.addrWas.split(',')[0] + '")' : '') + (s.geoSuspect ? '   <-- SUSPECT: ' + (s.geoNote || '') : '') +
+           (function() { try { var pv = window._geoProv && window._geoProv[String(s.address).split(',')[0].trim().toLowerCase()]; return (pv && pv.indexOf('exact') !== 0) ? '   [geo: ' + pv + ']' : ''; } catch (e) { return ''; } })());
   });
   if (T && prevId != null && idx['__home__'] != null && idx[prevId] != null) {
     L.push('home'.padEnd(10) + String((T.dist[idx[prevId]][idx['__home__']] / 1000).toFixed(1)).padStart(6) + String(Math.round(T.dur[idx[prevId]][idx['__home__']] / 60)).padStart(8));
