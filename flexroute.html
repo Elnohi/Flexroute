@@ -404,7 +404,7 @@ hr.dv{border:none;border-top:1px solid var(--brd);margin:11px 0}
   // 'standalone' = launched from the home screen (iOS "Add to Home Screen", or an installed PWA/Android app).
   var FR_DISPLAY = (window.navigator.standalone === true ||
     (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches)) ? 'standalone' : 'browser';
-  var FR_BUILD = 'v2026.12.12-v113';
+  var FR_BUILD = 'v2026.12.12-v114';
   var FR_PLATFORM = /iphone|ipad|ipod/i.test(navigator.userAgent) ? 'ios'
     : (/android/i.test(navigator.userAgent) ? 'android' : 'other');
 
@@ -10056,7 +10056,21 @@ async function fetchCandidates(q, limit) {
         var nearHits = photonHits.filter(function(h) {
           return haversineKm(h.lat, h.lon, biasLat, biasLon) < 200;
         });
-        if (nearHits.length > 0) { nominatimP.catch(function(){}); return nearHits; }
+        if (nearHits.length > 0) {
+          // Photon found the street but not this house number: Nominatim (already running) can place a number along a street,
+          // so wait for it and use its answer only if it has this exact number on this street. Otherwise keep Photon's hits.
+          var _wN = _houseNumOf(q), _wC = _streetCoreOf(q);
+          if (_wN != null && _checkableCore(_wC) && !nearHits.some(function(h) { return _houseNumOf(h.label) === _wN; })) {
+            try {
+              var _nh = await nominatimP;
+              var _nEx = (_nh || []).filter(function(h) {
+                return _houseNumOf(h.label) === _wN && _coreMatches(_streetCoreOf(h.label), _wC) && haversineKm(h.lat, h.lon, biasLat, biasLon) < 200;
+              });
+              if (_nEx.length) { return _nEx; }
+            } catch (e) {}
+          } else { nominatimP.catch(function(){}); }
+          return nearHits;
+        }
         // All Photon hits are far from bias — discard, let Nominatim answer
         console.log('[FlexRoute] Photon hits rejected (>200km from bias), trying Nominatim');
       } else {
