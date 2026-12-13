@@ -3,7 +3,7 @@
 //     users on their next cold launch. The network-first design only helped
 //     partially before, because Chrome's HTTP cache underneath was still
 //     returning stale flexroute.html in Custom Tab / TWA sessions.
-const CACHE = 'flexroute-v112';   // v112 = v111 + guessed positions are not cached
+const CACHE = 'flexroute-v113';   // v113 = v112 + a clearly shorter order is kept even if a few minutes slower
 
 const SHELL = ['/flexroute.html', '/index.html', '/'];
 
