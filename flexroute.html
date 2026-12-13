@@ -404,7 +404,7 @@ hr.dv{border:none;border-top:1px solid var(--brd);margin:11px 0}
   // 'standalone' = launched from the home screen (iOS "Add to Home Screen", or an installed PWA/Android app).
   var FR_DISPLAY = (window.navigator.standalone === true ||
     (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches)) ? 'standalone' : 'browser';
-  var FR_BUILD = 'v2026.12.12-v111';
+  var FR_BUILD = 'v2026.12.12-v112';
   var FR_PLATFORM = /iphone|ipad|ipod/i.test(navigator.userAgent) ? 'ios'
     : (/android/i.test(navigator.userAgent) ? 'android' : 'other');
 
@@ -10302,7 +10302,8 @@ async function fetchCandidates(q, limit) {
 
   if (result) {
     try { if (result._prov) { window._geoProv = window._geoProv || {}; window._geoProv[String(address).split(',')[0].trim().toLowerCase()] = result._prov; } } catch (e) {}
-    _geoSet(address, result);
+    // A position chosen without an exact house-number match is a best guess: do not keep it, so a better rule can fix it next scan.
+    if (!(result._prov && result._prov.indexOf('exact') !== 0)) _geoSet(address, result);
   }
   return result || null;
 }
@@ -11582,8 +11583,8 @@ function round1(n) { return Math.round(n * 10) / 10; }
 function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
 
 // ── Geocoding cache (localStorage, 30-day TTL) ────────────────────────────
-const _GEO_CACHE_KEY = 'fr_geo_v4';   // v4: drops positions cached before v109 (a wrong one was being reused for 30 days)
-try { localStorage.removeItem('fr_geo_v3'); } catch (e) {}
+const _GEO_CACHE_KEY = 'fr_geo_v5';   // v4: drops positions cached before v109 (a wrong one was being reused for 30 days)
+try { localStorage.removeItem('fr_geo_v3'); localStorage.removeItem('fr_geo_v4'); } catch (e) {}
 function _geoLoad() { try { return JSON.parse(localStorage.getItem(_GEO_CACHE_KEY)||'{}'); } catch { return {}; } }
 function _geoGet(addr, bLat, bLon) {
   try {
