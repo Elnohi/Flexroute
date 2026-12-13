@@ -3,7 +3,7 @@
 //     users on their next cold launch. The network-first design only helped
 //     partially before, because Chrome's HTTP cache underneath was still
 //     returning stale flexroute.html in Custom Tab / TWA sessions.
-const CACHE = 'flexroute-v114';   // v114 = v113 + use Nominatim when Photon lacks the exact house number
+const CACHE = 'flexroute-v115';   // v115 = v114 + Google house-number fallback
 
 const SHELL = ['/flexroute.html', '/index.html', '/'];
 
