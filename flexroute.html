@@ -404,7 +404,7 @@ hr.dv{border:none;border-top:1px solid var(--brd);margin:11px 0}
   // 'standalone' = launched from the home screen (iOS "Add to Home Screen", or an installed PWA/Android app).
   var FR_DISPLAY = (window.navigator.standalone === true ||
     (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches)) ? 'standalone' : 'browser';
-  var FR_BUILD = 'v2026.12.12-v115';
+  var FR_BUILD = 'v2026.12.12-v116';
   var FR_PLATFORM = /iphone|ipad|ipod/i.test(navigator.userAgent) ? 'ios'
     : (/android/i.test(navigator.userAgent) ? 'android' : 'other');
 
@@ -11004,7 +11004,7 @@ var STREET_NEAR_MULTI_M = 140;       // the same test for a multi-unit building 
 var STREET_CHECK_BUDGET_MS = 14000;  // never spend longer than this on checks and corrections
 var STREET_CHECK_MAX = 8;            // at most this many stops are examined for correction
 var _STREET_DROP = { avenue:1, ave:1, road:1, rd:1, street:1, st:1, drive:1, dr:1, court:1, ct:1, crescent:1, cres:1, boulevard:1, blvd:1,
-  lane:1, ln:1, place:1, pl:1, terrace:1, way:1, trail:1, circle:1, cir:1, east:1, west:1, north:1, south:1, e:1, w:1, n:1, s:1 };
+  lane:1, ln:1, place:1, pl:1, terrace:1, way:1, trail:1, circle:1, cir:1, circuit:1, circt:1, crct:1, crt:1, east:1, west:1, north:1, south:1, e:1, w:1, n:1, s:1 };
 function _streetCoreOf(addr) {
   var a = String(addr || '').split(',')[0];
   a = a.replace(/\b(unit|suite|ste|apt|apartment|front porch|buzz|bsmt|basement|floor|level|lvl|room)\b.*$/i, '');
