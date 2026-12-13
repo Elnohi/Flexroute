@@ -404,7 +404,7 @@ hr.dv{border:none;border-top:1px solid var(--brd);margin:11px 0}
   // 'standalone' = launched from the home screen (iOS "Add to Home Screen", or an installed PWA/Android app).
   var FR_DISPLAY = (window.navigator.standalone === true ||
     (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches)) ? 'standalone' : 'browser';
-  var FR_BUILD = 'v2026.12.12-v110';
+  var FR_BUILD = 'v2026.12.12-v111';
   var FR_PLATFORM = /iphone|ipad|ipod/i.test(navigator.userAgent) ? 'ios'
     : (/android/i.test(navigator.userAgent) ? 'android' : 'other');
 
@@ -10111,11 +10111,25 @@ async function fetchCandidates(q, limit) {
       var _onStreet = candidates.filter(function(c) { return _coreMatches(_streetCoreOf(c.label), _wCore); });
       var _exact = _onStreet.filter(function(c) { var n = _houseNumOf(c.label); return _wNum != null && n === _wNum; });
       var _pickL = _exact.length ? _exact : _onStreet;
+      // No candidate has this exact number: among the on-street ones that DO carry a house number, take those whose
+      // number is closest to the wanted one (within 1000), instead of leaving a long road to "nearest the route centre".
+      var _nearNote = '';
+      if (!_exact.length && _wNum != null && _onStreet.length > 1) {
+        var _numbered = _onStreet.filter(function(c) { return _houseNumOf(c.label) != null; });
+        if (_numbered.length) {
+          var _bestGap = null;
+          _numbered.forEach(function(c) { var g = Math.abs(_houseNumOf(c.label) - _wNum); if (_bestGap === null || g < _bestGap) _bestGap = g; });
+          if (_bestGap !== null && _bestGap <= 1000) {
+            _pickL = _numbered.filter(function(c) { return Math.abs(_houseNumOf(c.label) - _wNum) === _bestGap; });
+            _nearNote = 'NO exact house number: took the nearest numbered one (' + _pickL.map(function(c) { return _houseNumOf(c.label); }).join('/') + ' for ' + _wNum + ')';
+          }
+        }
+      }
       if (_pickL.length && _pickL.length < candidates.length && typeof trackEvent === 'function') {
         trackEvent('geocode_label_filtered', { dropped: candidates.length - _pickL.length, kept: _pickL.length, exact: _exact.length ? 1 : 0, region: S.userState || 'unknown' });
       }
       if (_pickL.length) candidates = _pickL;
-      var _provNote = (_exact.length ? 'exact house number' : (_onStreet.length ? 'NO exact house number: ' + _onStreet.length + ' on-street candidate(s), nearest to the route centre won' : 'no candidate on that street'));
+      var _provNote = _nearNote || (_exact.length ? 'exact house number' : (_onStreet.length ? 'NO exact house number: ' + _onStreet.length + ' on-street candidate(s), nearest to the route centre won' : 'no candidate on that street'));
     }
     if (!biasLat || !biasLon) { if (candidates[0] && _provNote) candidates[0]._prov = _provNote; return candidates[0]; }
     // Pick candidate closest to cluster centroid
